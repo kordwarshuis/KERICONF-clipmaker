@@ -85,8 +85,8 @@ subtitles map). English is used when lang is omitted.
 
 Example:
   node clipmaker.mjs
-  node clipmaker.mjs "https://keri.foundation/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403"
-  node clipmaker.mjs "https://keri.foundation/vids/2026/#it-s-keri-or-surveillance-samuel-smith&t=331&e=344&lang=nl"
+  node clipmaker.mjs "https://keri.foundation/v/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403"
+  node clipmaker.mjs "https://keri.foundation/v/sessions/2026/jul/#it-s-keri-or-surveillance-samuel-smith&t=331&e=344&lang=nl"
   node clipmaker.mjs "<clip-url>" --burn-subs --quality high
 `;
   if (exitCode === 0) console.log(text);
@@ -250,7 +250,7 @@ async function promptClipUrl(rl, initial) {
   console.log('\nPaste a keri.foundation gallery clip URL with timestamps.');
   console.log('Example:');
   console.log(
-    '  https://keri.foundation/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403',
+    '  https://keri.foundation/v/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403',
   );
   console.log('The hash must include the video id plus &t=start and &e=end (seconds).');
   console.log('Optional &lang=nl (or ?lang=nl) selects that language\'s subtitles.\n');
@@ -401,8 +401,12 @@ async function runInteractiveMenu(seed = {}) {
   }
 }
 
-function generateVideoId(title) {
-  return String(title)
+/** Gallery hash id: prefer index.json `slug` (same as the player). */
+function generateVideoId(video) {
+  const slug = String(video?.slug ?? '').trim();
+  if (slug) return slug;
+  // Legacy indexes without slug: derive from title (old share links).
+  return String(video?.title ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/-+/g, '-')
@@ -472,6 +476,7 @@ function tryParseClipUrl(raw) {
 
   let pathname = parsed.pathname || '/';
   if (!pathname.endsWith('/')) pathname += '/';
+  pathname = currentGalleryPath(pathname);
 
   return {
     error: null,
@@ -487,6 +492,13 @@ function tryParseClipUrl(raw) {
       lang: lang && lang !== 'en' ? lang : null,
     },
   };
+}
+
+/** Galleries moved from /confs/ and /vids/ to /v/confs/ and /v/sessions/; old clip links still work. */
+function currentGalleryPath(pathname) {
+  if (pathname.startsWith('/confs/')) return `/v${pathname}`;
+  if (pathname.startsWith('/vids/')) return `/v/sessions/${pathname.slice('/vids/'.length)}`;
+  return pathname;
 }
 
 function parseClipUrl(raw) {
@@ -526,9 +538,9 @@ async function loadJson(filePathOrUrl, { preferLocalPath } = {}) {
 
 function findVideo(index, videoId) {
   const videos = Array.isArray(index?.videos) ? index.videos : [];
-  const match = videos.find((v) => generateVideoId(v.title) === videoId);
+  const match = videos.find((v) => generateVideoId(v) === videoId);
   if (!match) {
-    const known = videos.map((v) => generateVideoId(v.title)).filter(Boolean);
+    const known = videos.map((v) => generateVideoId(v)).filter(Boolean);
     die(
       `No video with id "${videoId}" in gallery index.` +
         (known.length ? `\nKnown ids:\n  - ${known.join('\n  - ')}` : ''),

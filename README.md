@@ -7,7 +7,7 @@ Turn a [keri.foundation](https://keri.foundation) gallery **clip URL** into an M
 node clipmaker.mjs
 
 # Or pass the URL directly
-node clipmaker.mjs "https://keri.foundation/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403"
+node clipmaker.mjs "https://keri.foundation/v/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403"
 ```
 
 Writes:
@@ -26,7 +26,7 @@ When the URL asks for another language, both files include that code (`clips/<vi
 ## How it works
 
 1. Parse the gallery path, video id, `&t=` / `&e=` range, and optional language from the URL.
-2. Load that gallery’s `index.json` (a local checkout when one is configured, otherwise HTTP) and match the talk by title slug.
+2. Load that gallery’s `index.json` (a local checkout when one is configured, otherwise HTTP) and match the talk by `slug` (falling back to a title-derived id for older indexes).
 3. Use a local MP4 / SRT under the media root when that root is set and the file is there; otherwise download it. `&lang=` (or `?lang=`) other than `en` selects that language’s captions.
 4. Slice the SRT to the clip window and rewrite cue times relative to the clip start.
 5. Trim the video with ffmpeg (re-encode by default). Optionally burn the clipped SRT into the picture.
@@ -43,27 +43,27 @@ KERIFOUNDATION_ROOT=/path/to/kerifoundation
 
 Without a media root, the index, video, and subtitles are downloaded from the gallery URL.
 
-Gallery URL `/confs/KERI/2026/nov/` maps to `{mediaRoot}/confs/KERI/2026/nov/`.
+Gallery URL `/v/confs/KERI/2026/nov/` maps to `{mediaRoot}/v/confs/KERI/2026/nov/`. Old `/confs/…` and `/vids/…` clip URLs are read as `/v/confs/…` and `/v/sessions/…`.
 
 ## Clip URL
 
 The tool expects a gallery deep-link whose hash has a **video id** plus start/end times in seconds:
 
 ```text
-https://keri.foundation/confs/KERI/2026/nov/#<video-id>&t=<start>&e=<end>&lang=<code>
+https://keri.foundation/v/confs/KERI/2026/nov/#<video-id>&t=<start>&e=<end>&lang=<code>
 ```
 
 Example:
 
 ```text
-https://keri.foundation/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403
-https://keri.foundation/vids/2026/#it-s-keri-or-surveillance-samuel-smith&t=331&e=344&lang=nl
+https://keri.foundation/v/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403
+https://keri.foundation/v/sessions/2026/jul/#it-s-keri-or-surveillance-samuel-smith&t=331&e=344&lang=nl
 ```
 
 | Part | Meaning |
 | ---- | ------- |
-| path | Gallery folder (`/confs/KERI/2026/nov/`) |
-| `#<video-id>` | Title slug from the gallery `index.json` |
+| path | Gallery folder (`/v/confs/KERI/2026/nov/`) |
+| `#<video-id>` | `videos[].slug` from the gallery `index.json` |
 | `&t=` | Clip start (seconds) |
 | `&e=` | Clip end (seconds) |
 | `&lang=` | Caption language (`nl`, `es`, …). Omitted or `en` uses the English `.srt`. A code in `?lang=` is used when the hash has none. |
@@ -138,16 +138,16 @@ node clipmaker.mjs
 
 # One-shot
 node clipmaker.mjs \
-  "https://keri.foundation/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403"
+  "https://keri.foundation/v/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403"
 # → clips/kent-bull-did-webs-why-the-s-matters-most_393-403.mp4
 # → clips/kent-bull-did-webs-why-the-s-matters-most_393-403.srt
 
 node clipmaker.mjs \
-  "https://keri.foundation/vids/2026/#it-s-keri-or-surveillance-samuel-smith&t=331&e=344&lang=nl"
+  "https://keri.foundation/v/sessions/2026/jul/#it-s-keri-or-surveillance-samuel-smith&t=331&e=344&lang=nl"
 # → clips/it-s-keri-or-surveillance-samuel-smith_331-344.nl.mp4
 # → clips/it-s-keri-or-surveillance-samuel-smith_331-344.nl.srt
 
 node clipmaker.mjs \
-  "https://keri.foundation/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403" \
+  "https://keri.foundation/v/confs/KERI/2026/nov/#kent-bull-did-webs-why-the-s-matters-most&t=393&e=403" \
   --burn-subs
 ```
